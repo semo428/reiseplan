@@ -1,0 +1,17 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#1b2430"><meta name="apple-mobile-web-app-title" content="Wien"><title>Reiseplan</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:17px/1.45 system-ui,sans-serif;background:#eef2f5;color:#1b2430}main{width:min(340px,88vw);text-align:center}h1{font-size:24px;margin:0 0 6px}p{margin:0 0 14px;color:#5b6776}form{display:grid;gap:10px}form[hidden]{display:none}input,button{font:inherit;min-height:50px;border-radius:12px;border:1px solid #b9c2cc;padding:0 14px;box-sizing:border-box;width:100%;text-align:center}button{background:#1b2430;color:#fff;border:0;font-weight:700}</style></head>
+<body><main><h1>Reiseplan</h1><p id="m" role="status">Wird geöffnet …</p><form id="f" hidden><input id="k" aria-label="Passwort" placeholder="Passwort" autocapitalize="none" autocomplete="current-password" spellcheck="false"><button>Öffnen</button></form></main>
+<script>
+(async()=>{const m=document.getElementById("m"),f=document.getElementById("f"),k=document.getElementById("k"),N="reiseplan-k";
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+const merk=(w,v)=>{try{return w?localStorage.setItem(N,v):localStorage.getItem(N)}catch(e){}};
+const frag=t=>{m.textContent=t;f.hidden=false;k.focus()};
+let daten;const auf=async p=>{p=p.trim().toLowerCase();m.textContent="Wird geöffnet …";f.hidden=true;
+ try{if(!daten){const r=await fetch("plan.bin",{cache:"no-cache"});if(!r.ok)throw 0;daten=new Uint8Array(await r.arrayBuffer())}}catch(e){return frag("Laden hat nicht geklappt. Bist du online?")}
+ let html;try{const b=await crypto.subtle.importKey("raw",new TextEncoder().encode(p),"PBKDF2",false,["deriveKey"]);
+ const s=await crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt:daten.slice(0,16),iterations:600000},b,{name:"AES-GCM",length:256},false,["decrypt"]);
+ html=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:daten.slice(16,28)},s,daten.slice(28)))}catch(e){return frag("Das Passwort stimmt nicht.")}
+ merk(1,p);try{navigator.storage.persist()}catch(e){}history.replaceState(null,"",location.pathname);document.open();document.write(html);document.close()};
+f.onsubmit=e=>{e.preventDefault();auf(k.value)};
+const h=/[#&]k=([\w-]+)/.exec(location.hash),p=h?h[1]:merk(0);p?auf(p):frag("Bitte Passwort eingeben.")})();
+</script></body></html>
