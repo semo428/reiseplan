@@ -1,17 +1,25 @@
-<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#1b2430"><meta name="apple-mobile-web-app-title" content="Wien"><title>Reiseplan</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:17px/1.45 system-ui,sans-serif;background:#eef2f5;color:#1b2430}main{width:min(340px,88vw);text-align:center}h1{font-size:24px;margin:0 0 6px}p{margin:0 0 14px;color:#5b6776}form{display:grid;gap:10px}form[hidden]{display:none}input,button{font:inherit;min-height:50px;border-radius:12px;border:1px solid #b9c2cc;padding:0 14px;box-sizing:border-box;width:100%;text-align:center}button{background:#1b2430;color:#fff;border:0;font-weight:700}</style></head>
-<body><main><h1>Reiseplan</h1><p id="m" role="status">Wird geöffnet …</p><form id="f" hidden><input id="k" aria-label="Passwort" placeholder="Passwort" autocapitalize="none" autocomplete="current-password" spellcheck="false"><button>Öffnen</button></form></main>
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: https://mapsneu.wien.gv.at https://tile.openstreetmap.de; connect-src 'self' https://n8n-dev.askconnect.de https://mapsneu.wien.gv.at; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#1b2430"><meta name="apple-mobile-web-app-title" content="Wien"><title>Reiseplan</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:17px/1.45 system-ui,sans-serif;background:#eef2f5;color:#1b2430}main{width:min(340px,88vw);text-align:center}h1{font-size:24px;margin:0 0 6px}p{margin:0 0 14px;color:#5b6776}form{display:grid;gap:10px}form[hidden],#n[hidden]{display:none}input,button{font:inherit;min-height:50px;border-radius:12px;border:1px solid #b9c2cc;padding:0 14px;box-sizing:border-box;width:100%;text-align:center}button{background:#1b2430;color:#fff;border:0;font-weight:700}</style></head>
+<body><main><h1>Reiseplan</h1><p id="m" role="status">Wird geöffnet …</p><form id="f" hidden><input id="k" aria-label="Passwort" placeholder="Passwort" autocapitalize="none" autocomplete="current-password" spellcheck="false"><button>Öffnen</button></form><button id="n" type="button" hidden>Nochmal versuchen</button></main>
 <script>
-(async()=>{const m=document.getElementById("m"),f=document.getElementById("f"),k=document.getElementById("k"),N="reiseplan-k";
-if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+(async()=>{const $=i=>document.getElementById(i),m=$("m"),f=$("f"),k=$("k"),nb=$("n"),N="reiseplan-k";
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).catch(()=>{});
 const merk=(w,v)=>{try{return w?localStorage.setItem(N,v):localStorage.getItem(N)}catch(e){}};
-const frag=t=>{m.textContent=t;f.hidden=false;k.focus()};
-let daten;const auf=async p=>{p=p.trim().toLowerCase();m.textContent="Wird geöffnet …";f.hidden=true;
- try{if(!daten){const r=await fetch("plan.bin",{cache:"no-cache"});if(!r.ok)throw 0;daten=new Uint8Array(await r.arrayBuffer())}}catch(e){return frag("Laden hat nicht geklappt. Bist du online?")}
- let html;try{const b=await crypto.subtle.importKey("raw",new TextEncoder().encode(p),"PBKDF2",false,["deriveKey"]);
- const s=await crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt:daten.slice(0,16),iterations:600000},b,{name:"AES-GCM",length:256},false,["decrypt"]);
- html=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:daten.slice(16,28)},s,daten.slice(28)))}catch(e){return frag("Das Passwort stimmt nicht.")}
- merk(1,p);try{navigator.storage.persist()}catch(e){}history.replaceState(null,"",location.pathname);document.open();document.write(html);document.close()};
+const frag=t=>{m.textContent=t;f.hidden=false;nb.hidden=true;k.focus()};
+let C=null;try{C=await caches.open("reise-daten")}catch(e){}
+const zeig=async n=>{const r=C&&await C.match(n);return r?r.json():null};
+const datei=async(n,netz)=>{let r=C&&await C.match(n);if(!r){if(!netz)return null;r=await fetch(n);if(!r.ok)throw 0;if(C)await C.put(n,r.clone()).catch(()=>{})}return new Uint8Array(await r.arrayBuffer())};
+/* Gespeicherter Stand zuerst: oeffnet sofort, auch ohne Netz. Neue Versionen holt die App danach im Hintergrund. */
+let D;const laden=async()=>{if(D)return D;const alt=/[?&]alt/.test(location.search);
+ for(const n of alt?["vorher","aktuell"]:["aktuell","vorher"]){const a=await zeig(n);if(a){const p=await datei(a.plan),b=await datei(a.bilder);if(p&&b)return D={p,b}}}
+ m.textContent="Wird zum ersten Mal geladen (ca. 3 MB) …";const a=await(await fetch("version.json",{cache:"no-store"})).json(),[p,b]=await Promise.all([datei(a.plan,1),datei(a.bilder,1)]);
+ if(C)await C.put("aktuell",new Response(JSON.stringify(a))).catch(()=>{});return D={p,b}};
+const auf=async p=>{p=p.trim().toLowerCase();m.textContent="Wird geöffnet …";f.hidden=nb.hidden=true;let d,html;
+ try{d=await laden()}catch(e){m.textContent="Laden hat nicht geklappt. Bist du online?";nb.hidden=false;nb.onclick=()=>auf(p);return}
+ try{const b=await crypto.subtle.importKey("raw",new TextEncoder().encode(p),"PBKDF2",false,["deriveKey"]),S={},key=s=>{const h=s.join();return S[h]||(S[h]=crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt:s,iterations:600000},b,{name:"AES-GCM",length:256},false,["decrypt"]))};
+ const txt=async x=>new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:x.slice(16,28)},await key(x.slice(0,16)),x.slice(28)));
+ html=await txt(d.p);const bi=JSON.parse(await txt(d.b));html=html.replace(/\{\{B:([\w-]+)\}\}/g,(_,n)=>bi[n]||"")}catch(e){return frag("Das Passwort stimmt nicht.")}
+ merk(1,p);history.replaceState(null,"",location.pathname);document.open();document.write(html);document.close()};
 f.onsubmit=e=>{e.preventDefault();auf(k.value)};
 const h=/[#&]k=([\w-]+)/.exec(location.hash),p=h?h[1]:merk(0);p?auf(p):frag("Bitte Passwort eingeben.")})();
 </script></body></html>
